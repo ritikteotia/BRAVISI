@@ -1,8 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Settings as SettingsIcon, User, Users, Building2, Shield, Palette, Sun, Moon, Monitor, Check } from "lucide-react";
+import {
+  Settings as SettingsIcon,
+  User,
+  Users,
+  Building2,
+  Shield,
+  Palette,
+  Sun,
+  Moon,
+  Monitor,
+  Check,
+  Bell,
+  Clock,
+  DollarSign,
+  Webhook,
+  AlertTriangle,
+  Cpu,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,129 +32,239 @@ export default function SettingsPage() {
   const [theme, setTheme] = useState<"dark" | "light" | "system">("dark");
   const [saved, setSaved] = useState(false);
 
-  const teamMembers = [
-    { name: "Admin User", email: "admin@bravisi.com", role: "Owner", status: "Active" },
-    { name: "Jane Smith", email: "jane@bravisi.com", role: "Admin", status: "Active" },
-    { name: "Bob Johnson", email: "bob@bravisi.com", role: "Member", status: "Active" },
-    { name: "Alice Davis", email: "alice@bravisi.com", role: "Viewer", status: "Pending" },
-  ];
+  // GEO Tracking & Alerts State
+  const [scheduleFrequency, setScheduleFrequency] = useState("weekly");
+  const [scoreDropThreshold, setScoreDropThreshold] = useState("5");
+  const [alertCompetitorOvertake, setAlertCompetitorOvertake] = useState(true);
+  const [alertHallucination, setAlertHallucination] = useState(true);
+  const [alertNewCompetitor, setAlertNewCompetitor] = useState(true);
+  const [alertEmail, setAlertEmail] = useState("alerts@brand.com");
+  const [webhookUrl, setWebhookUrl] = useState("https://hooks.slack.com/services/T00/B00/XXXX");
+  const [monthlySpendCap, setMonthlySpendCap] = useState("50.00");
+  const [enforceHardCap, setEnforceHardCap] = useState(true);
 
-  const handleSave = () => { setSaved(true); setTimeout(() => setSaved(false), 2000); };
+  // Load persisted settings
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("bravisi_geo_settings");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.scheduleFrequency) setScheduleFrequency(parsed.scheduleFrequency);
+        if (parsed.scoreDropThreshold) setScoreDropThreshold(parsed.scoreDropThreshold);
+        if (parsed.alertEmail) setAlertEmail(parsed.alertEmail);
+        if (parsed.webhookUrl) setWebhookUrl(parsed.webhookUrl);
+        if (parsed.monthlySpendCap) setMonthlySpendCap(parsed.monthlySpendCap);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
 
-  const roleColors: Record<string, string> = {
-    Owner: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
-    Admin: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-    Member: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-    Viewer: "bg-slate-500/10 text-slate-400 border-slate-500/20",
+  const handleSave = () => {
+    const payload = {
+      scheduleFrequency,
+      scoreDropThreshold,
+      alertCompetitorOvertake,
+      alertHallucination,
+      alertNewCompetitor,
+      alertEmail,
+      webhookUrl,
+      monthlySpendCap,
+      enforceHardCap,
+    };
+    try {
+      localStorage.setItem("bravisi_geo_settings", JSON.stringify(payload));
+    } catch (e) {
+      console.error(e);
+    }
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground">Manage your organization, team, and preferences.</p>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 font-sans">
+      <div className="space-y-1 border-b border-border pb-4">
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground uppercase">
+          Settings & Engine Controls
+        </h1>
+        <p className="text-xs text-muted-foreground font-semibold">
+          Configure automated GEO crawler schedules, score drop alerts, webhooks, and project spend caps.
+        </p>
       </div>
 
-      {/* Organization */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader className="p-6 pb-3">
-          <CardTitle className="text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-indigo-400" /> Organization</CardTitle>
+      {/* 1. Scheduled Re-runs & Automated Tracking */}
+      <Card className="border-border bg-card shadow-xs">
+        <CardHeader className="p-5 pb-3 border-b border-border">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-emerald-500" />
+            <CardTitle className="text-sm font-extrabold uppercase tracking-wider text-foreground">
+              Scheduled Re-runs & Tracking Cadence
+            </CardTitle>
+          </div>
         </CardHeader>
-        <CardContent className="p-6 pt-0 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <CardContent className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Organization Name</label>
-              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} className="h-9 border-border/50 bg-background/50 text-sm" />
+              <label className="text-[10px] font-extrabold text-muted-foreground uppercase">
+                Audit Execution Cadence
+              </label>
+              <select
+                value={scheduleFrequency}
+                onChange={(e) => setScheduleFrequency(e.target.value)}
+                className="w-full h-9 rounded border border-border bg-background px-3 text-xs text-foreground font-semibold"
+              >
+                <option value="daily">Daily Crawl (High-Velocity Tracking)</option>
+                <option value="weekly">Weekly Cadence (Recommended)</option>
+                <option value="monthly">Monthly Snapshot</option>
+                <option value="manual">Manual Trigger Only</option>
+              </select>
             </div>
+
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Plan</label>
-              <div className="flex items-center gap-2 h-9">
-                <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border-indigo-500/20">Pro Plan</Badge>
-                <span className="text-xs text-muted-foreground">Unlimited scans & API access</span>
+              <label className="text-[10px] font-extrabold text-muted-foreground uppercase">
+                Active Project Spend Cap ($ USD)
+              </label>
+              <div className="relative flex items-center">
+                <DollarSign className="absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={monthlySpendCap}
+                  onChange={(e) => setMonthlySpendCap(e.target.value)}
+                  className="pl-9 h-9 text-xs bg-background font-mono"
+                  placeholder="50.00"
+                />
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Profile */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader className="p-6 pb-3">
-          <CardTitle className="text-sm flex items-center gap-2"><User className="h-4 w-4 text-indigo-400" /> Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 pt-0 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Full Name</label>
-              <Input value={userName} onChange={(e) => setUserName(e.target.value)} className="h-9 border-border/50 bg-background/50 text-sm" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Email</label>
-              <Input value={userEmail} onChange={(e) => setUserEmail(e.target.value)} className="h-9 border-border/50 bg-background/50 text-sm" />
-            </div>
-          </div>
-          <Button onClick={handleSave} className="h-9 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-sm font-semibold text-white px-6">
-            {saved ? <><Check className="mr-2 h-4 w-4" /> Saved</> : "Save Changes"}
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* Appearance */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader className="p-6 pb-3">
-          <CardTitle className="text-sm flex items-center gap-2"><Palette className="h-4 w-4 text-indigo-400" /> Appearance</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 pt-0">
-          <div className="flex gap-3">
-            {[
-              { value: "light" as const, icon: Sun, label: "Light" },
-              { value: "dark" as const, icon: Moon, label: "Dark" },
-              { value: "system" as const, icon: Monitor, label: "System" },
-            ].map((opt) => {
-              const Icon = opt.icon;
-              return (
-                <button key={opt.value} onClick={() => {
-                  setTheme(opt.value);
-                  if (opt.value === "dark") document.documentElement.classList.add("dark");
-                  else if (opt.value === "light") document.documentElement.classList.remove("dark");
-                }} className={`flex-1 flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${theme === opt.value ? "border-indigo-500/30 bg-indigo-500/5" : "border-border/50 bg-background/50 hover:bg-accent/5"}`}>
-                  <Icon className={`h-5 w-5 ${theme === opt.value ? "text-indigo-400" : "text-muted-foreground"}`} />
-                  <span className={`text-xs font-medium ${theme === opt.value ? "text-indigo-400" : "text-muted-foreground"}`}>{opt.label}</span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2 pt-1 text-xs">
+            <input
+              type="checkbox"
+              id="hard-cap-check"
+              checked={enforceHardCap}
+              onChange={(e) => setEnforceHardCap(e.target.checked)}
+              className="accent-emerald-500 rounded border-border"
+            />
+            <label htmlFor="hard-cap-check" className="text-foreground font-semibold cursor-pointer">
+              Enforce strict hard spend cap: Automatically abort and pause multi-model runs before budget is exceeded.
+            </label>
           </div>
         </CardContent>
       </Card>
 
-      {/* Team */}
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader className="p-6 pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-sm flex items-center gap-2"><Users className="h-4 w-4 text-indigo-400" /> Team Members</CardTitle>
-            <Button variant="outline" size="sm" className="text-xs h-8">Invite Member</Button>
+      {/* 2. Intelligent Alerts & Webhooks */}
+      <Card className="border-border bg-card shadow-xs">
+        <CardHeader className="p-5 pb-3 border-b border-border">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-sky-500" />
+            <CardTitle className="text-sm font-extrabold uppercase tracking-wider text-foreground">
+              Automated Score & Competitor Alerts
+            </CardTitle>
           </div>
         </CardHeader>
-        <CardContent className="p-6 pt-0 space-y-2">
-          {teamMembers.map((member) => (
-            <div key={member.email} className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/30">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-[11px] font-bold text-white">
-                  {member.name.charAt(0)}
-                </div>
+        <CardContent className="p-5 space-y-4">
+          <div className="space-y-3">
+            <label className="text-[10px] font-extrabold text-muted-foreground uppercase block">
+              Trigger Conditions
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label className="flex items-center gap-2.5 p-3 rounded border border-border bg-background cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={true}
+                  readOnly
+                  className="accent-sky-500 rounded"
+                />
                 <div>
-                  <p className="text-sm font-medium text-foreground">{member.name}</p>
-                  <p className="text-xs text-muted-foreground">{member.email}</p>
+                  <span className="font-bold text-foreground block">AI Visibility Score Drop</span>
+                  <span className="text-[10px] text-muted-foreground">Alert when score drops by more than {scoreDropThreshold} points</span>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className={`text-[9px] ${roleColors[member.role]}`}>{member.role}</Badge>
-                <Badge variant="secondary" className={`text-[9px] ${member.status === "Active" ? "text-emerald-400" : "text-amber-400"}`}>{member.status}</Badge>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded border border-border bg-background cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alertCompetitorOvertake}
+                  onChange={(e) => setAlertCompetitorOvertake(e.target.checked)}
+                  className="accent-sky-500 rounded"
+                />
+                <div>
+                  <span className="font-bold text-foreground block">Competitor Overtake</span>
+                  <span className="text-[10px] text-muted-foreground">Alert when rival takes top rank on a tracked buyer query</span>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded border border-border bg-background cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alertHallucination}
+                  onChange={(e) => setAlertHallucination(e.target.checked)}
+                  className="accent-sky-500 rounded"
+                />
+                <div>
+                  <span className="font-bold text-foreground block">Hallucination Detected</span>
+                  <span className="text-[10px] text-muted-foreground">Alert when an LLM outputs unverified factual specs</span>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2.5 p-3 rounded border border-border bg-background cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={alertNewCompetitor}
+                  onChange={(e) => setAlertNewCompetitor(e.target.checked)}
+                  className="accent-sky-500 rounded"
+                />
+                <div>
+                  <span className="font-bold text-foreground block">New Competitor Emergence</span>
+                  <span className="text-[10px] text-muted-foreground">Alert when an unindexed competitor is cited</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-extrabold text-muted-foreground uppercase">
+                Notification Email
+              </label>
+              <Input
+                value={alertEmail}
+                onChange={(e) => setAlertEmail(e.target.value)}
+                className="h-9 text-xs bg-background"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-extrabold text-muted-foreground uppercase">
+                Webhook Endpoint (Slack / Discord / Zapier)
+              </label>
+              <div className="relative flex items-center">
+                <Webhook className="absolute left-3 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                  className="pl-9 h-9 text-xs bg-background font-mono"
+                />
               </div>
             </div>
-          ))}
+          </div>
         </CardContent>
       </Card>
+
+      {/* Save Button */}
+      <div className="flex justify-end">
+        <Button
+          onClick={handleSave}
+          className="text-xs font-bold bg-foreground text-background hover:bg-foreground/90 px-6 h-9"
+        >
+          {saved ? (
+            <>
+              <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-400" /> Saved Settings
+            </>
+          ) : (
+            "Save Engine Configuration"
+          )}
+        </Button>
+      </div>
     </motion.div>
   );
 }

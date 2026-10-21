@@ -175,15 +175,12 @@ Unlocks deep strategic analysis powered by Google's Gemini models via the offici
 
 | Route | Module | Purpose |
 | :--- | :--- | :--- |
-| `/dashboard` | **Overview** | High-level executive KPI cards, distribution charts, timeline, and intelligence summary. |
-| `/dashboard/scan` | **Brand AI Scanner** | Dedicated scanner console with toggle between offline simulation and live Gemini analysis. |
-| `/dashboard/geo-score` | **GEO Score Analysis** | Deep-dive into Generative Engine Optimization health across training, indexing, and synthesis. |
-| `/dashboard/citations` | **Citation Share** | LLM-by-LLM mention breakdown, anchor text citations, and source authority analysis. |
-| `/dashboard/competitors` | **Competitor Benchmark** | Side-by-side metric comparison, visibility deltas, and competitive gap insights. |
-| `/dashboard/content-strategy` | **Content Strategy** | High-intent topic identification, corpus gap alerts, and tactical publication blueprints. |
-| `/dashboard/audit` | **Technical GEO Audit** | Validation of `robots.txt` AI crawler directives, Schema.org JSON-LD, and entity density. |
-| `/dashboard/roadmap` | **Action Roadmap** | Prioritized technical and content recommendations sorted by impact and effort. |
-| `/dashboard/settings` | **Settings** | Configuration for custom Gemini API keys, default brand profiles, and export options. |
+| `/dashboard` | **GEO Console & Overview** | High-level executive KPI cards, Dual Scores (AI Visibility & Product Health), 6-month trajectory, and crawler readiness. |
+| `/dashboard/models` | **Models Breakdown** | Cross-model visibility, sentiment, citation share, accuracy ratings, and direct quotes across 7 LLM providers. |
+| `/dashboard/prompts` | **Prompt Explorer** | Granular inspection of 36+ buyer journey research prompts, rank positions, and iteration variance. |
+| `/dashboard/competitors` | **Competitor Intelligence** | Head-to-Head win/loss rates, Share of Voice (SOV) metrics, and critical Gap Prompts where rivals win citations. |
+| `/dashboard/actions` | **Action Backlog** | Evidence-backed GEO roadmap sorted by Impact & Effort, tied to exact LLM quotes with interactive status tracking. |
+| `/dashboard/settings` | **Settings & Engine Controls** | Scheduled re-run cadence, score drop threshold alerts, Slack webhook URLs, and project spend caps. |
 
 ---
 
@@ -194,17 +191,19 @@ bravisi/
 ├── src/
 │   ├── actions/                  # Next.js Server Actions
 │   │   ├── analyze-brand.ts      # Offline deterministic scan engine (Mulberry32 PRNG)
-│   │   └── generate-report.ts    # Live Gemini 2.5 Flash structured report generation
+│   │   ├── extract-entity.ts     # Canonical entity profile extraction via Gemini
+│   │   ├── generate-report.ts    # Live Gemini 2.5 Flash structured report generation
+│   │   └── run-geo-audit.ts      # End-to-end GEO pipeline action
 │   ├── app/                      # Next.js App Router
+│   │   ├── api/                  # API Endpoints
+│   │   │   ├── alerts/webhook/   # Slack and webhook notification dispatcher
+│   │   │   └── cron/geo-audit/   # Secret-protected recurring scheduled audit route
 │   │   ├── dashboard/            # Full-featured Brand Intelligence Console
-│   │   │   ├── audit/            # AI crawler & Schema.org technical audit
-│   │   │   ├── citations/        # Model-by-model citation share breakdown
-│   │   │   ├── competitors/      # Side-by-side competitor benchmarking
-│   │   │   ├── content-strategy/ # Corpus gap detection & publication roadmap
-│   │   │   ├── geo-score/        # Granular Generative Engine Optimization metrics
-│   │   │   ├── roadmap/          # Actionable, prioritized implementation roadmap
-│   │   │   ├── scan/             # Interactive brand scan console
-│   │   │   ├── settings/         # Gemini API keys & workspace preferences
+│   │   │   ├── actions/          # Evidence-backed action backlog
+│   │   │   ├── competitors/      # Head-to-head competitor benchmarking
+│   │   │   ├── models/           # Multi-model LLM breakdown and quotes
+│   │   │   ├── prompts/          # 36 buyer intent prompts explorer
+│   │   │   ├── settings/         # Alert thresholds, spend caps & webhooks
 │   │   │   ├── layout.tsx        # Dashboard layout with dynamic responsive sidebar & topbar
 │   │   │   └── page.tsx          # Main dashboard overview coordinator
 │   │   ├── globals.css           # Tailwind CSS v4 tokens, OKLCH theme variables & print styles
@@ -214,6 +213,8 @@ bravisi/
 │   │   ├── dashboard/            # Specialized dashboard visualization modules
 │   │   │   ├── brand-scanner.tsx         # Universal scanner input bar
 │   │   │   ├── competitor-table.tsx      # Comparative benchmarking table
+│   │   │   ├── geo-audit-setup.tsx       # Interactive step-by-step audit wizard
+│   │   │   ├── geo-overview-view.tsx     # Consolidated executive overview view
 │   │   │   ├── insights.tsx              # Gap analysis & recommended actions
 │   │   │   ├── intelligence-report.tsx   # Detailed brand intelligence readout
 │   │   │   ├── mention-chart.tsx         # Recharts LLM mention distribution
@@ -231,10 +232,19 @@ bravisi/
 │   │   └── tilt-card.tsx         # 3D mouse-tilt perspective card container
 │   ├── context/                  # Client State Management
 │   │   └── BrandContext.tsx      # Global brand state provider with localStorage sync
-│   └── lib/                      # Utilities, schemas, and mappers
-│       ├── data.ts               # Default brand datasets & fallback structures
-│       ├── mappers.ts            # Server-to-UI data transformation mappers
-│       ├── schemas.ts            # Strict Zod schemas for analysis validation
+│   └── lib/                      # Core Engines, Adapters, Schemas & Utilities
+│       ├── __tests__/            # Comprehensive test suite (19 tests)
+│       ├── adapters/             # 7 Provider Adapters (OpenAI, Gemini, Claude, Perplexity, Grok, Copilot, Google AIO)
+│       ├── actions-engine.ts     # Evidence-backed action items generator
+│       ├── alerts.ts             # Webhook and Slack alert notification engine
+│       ├── competitors.ts        # Share of Voice & competitor intelligence
+│       ├── crawler.ts            # Real web crawler, robots.txt & schema detector
+│       ├── export-utils.ts       # CSV & PDF export utilities
+│       ├── geo-pipeline.ts       # Unified end-to-end GEO pipeline orchestrator
+│       ├── parser.ts             # Two-tier response parser & hallucination checker
+│       ├── prompt-generator.ts   # 36 buyer intent prompts synthesizer
+│       ├── schemas.ts            # Strict Zod schemas for all models & entities
+│       ├── scoring.ts            # AI Visibility & Product Health mathematical engines
 │       └── utils.ts              # Class merging utilities (clsx + tailwind-merge)
 ├── public/                       # Static public assets (favicons, SVGs)
 ├── next.config.ts                # Next.js configuration
@@ -267,7 +277,7 @@ GEMINI_API_KEY=AIzaSyYourGeminiApiKeyHere...
 ```
 
 > [!TIP]
-> Obtain a free API key from the [Google AI Studio Console](https://aistudio.google.com/). You can also inject your key interactively in the app via the **Settings** page (`/dashboard/settings`).
+> Obtain a free API key from the [Google AI Studio Console](https://aistudio.google.com/). You can also configure provider keys interactively in the app via the **Settings** page (`/dashboard/settings`).
 
 ### 4. Run Development Server
 ```bash
@@ -275,7 +285,12 @@ npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser to view the application.
 
-### 5. Production Build
+### 5. Run Test Suite
+```bash
+npm test
+```
+
+### 6. Production Build
 ```bash
 npm run build
 npm start
@@ -290,17 +305,22 @@ npm start
 - [x] Deterministic Mulberry32 offline scan simulator with SHA-256 domain hashing.
 - [x] Gemini 2.5 Flash structured output integration via official `@google/genai` SDK.
 - [x] Interactive 3D Knowledge Canvas and live landing page scanner.
-- [x] 8 dedicated dashboard modules (Overview, Scan, GEO Score, Citations, Competitors, Content Strategy, Audit, Roadmap, Settings).
-- [x] Printable PDF executive report styles.
+- [x] Consolidated 5-console GEO dashboard (Overview, Models, Prompts, Competitors, Actions).
+- [x] Printable PDF executive report styles and CSV exports.
 
-### Phase 2: Live Crawler Hooks & Monitoring (Upcoming)
-- [ ] Direct Playwright crawler integration to query SearchGPT, Perplexity, and Copilot in real time.
-- [ ] Historical score tracking backed by database storage (PostgreSQL/Prisma).
-- [ ] Multi-competitor simultaneous benchmarking (up to 10 competitors).
+### Phase 2: Live Multi-Model Pipeline & Monitoring (Completed)
+- [x] Real technical crawler inspecting `robots.txt`, Schema.org JSON-LD, and `llms.txt`.
+- [x] 7 LLM Provider adapters (OpenAI GPT-4o, Gemini 2.5 Flash, Claude 3.5 Sonnet, Perplexity, Grok, Copilot, Google AIO).
+- [x] Dual scoring engines: AI Visibility Score & Product Health Score with confidence ratings.
+- [x] Competitor Share of Voice (SOV) calculation and Gap Prompts detection.
+- [x] Evidence-backed action backlog linked to exact LLM quotes with interactive status tracking.
+- [x] Slack webhook and score drop alert dispatch engine.
+- [x] Automated test suite verifying adapters, alerts, scoring, and parser logic.
 
-### Phase 3: Enterprise Team Workspaces (Future)
-- [ ] Multi-tenant team authentication and role-based access control.
-- [ ] Automated Slack and Email alerts when brand citation share fluctuates.
+### Phase 3: Enterprise Team Workspaces & Persistence (Upcoming)
+- [ ] Historical score tracking backed by persistent database storage (PostgreSQL/Prisma).
+- [ ] Multi-tenant team authentication and role-based access control (NextAuth / Clerk).
+- [ ] Automated scheduled cron runner (Vercel Cron / GitHub Actions).
 - [ ] Public REST & GraphQL API for CI/CD brand visibility testing.
 
 ---

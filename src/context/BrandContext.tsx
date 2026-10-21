@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import type { AnalysisResult } from "@/lib/schemas";
+import type { AnalysisResult, GeoRunResult, EntityProfile } from "@/lib/schemas";
 
 interface BrandData {
   brandName: string;
@@ -10,12 +10,21 @@ interface BrandData {
   competitors: string;
   isFamous: boolean;
   analysisResult: AnalysisResult | null;
+  geoRunResult: GeoRunResult | null;
+  entityProfile: EntityProfile | null;
 }
 
 interface BrandContextType extends BrandData {
   setBrandData: (data: Partial<BrandData>) => void;
+  setGeoRunResult: (result: GeoRunResult) => void;
+  setEntityProfile: (profile: EntityProfile) => void;
   clearBrandData: () => void;
   isAnalyzed: boolean;
+  isGeoAnalyzed: boolean;
+  isAnalyzing: boolean;
+  setIsAnalyzing: (val: boolean) => void;
+  stageMessage: string;
+  setStageMessage: (val: string) => void;
 }
 
 const defaultState: BrandData = {
@@ -25,6 +34,8 @@ const defaultState: BrandData = {
   competitors: "",
   isFamous: false,
   analysisResult: null,
+  geoRunResult: null,
+  entityProfile: null,
 };
 
 const BrandContext = createContext<BrandContextType | undefined>(undefined);
@@ -32,6 +43,8 @@ const BrandContext = createContext<BrandContextType | undefined>(undefined);
 export function BrandProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<BrandData>(defaultState);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [stageMessage, setStageMessage] = useState("");
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -60,6 +73,27 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, ...data }));
   };
 
+  const setGeoRunResult = (result: GeoRunResult) => {
+    setState((prev) => ({
+      ...prev,
+      geoRunResult: result,
+      entityProfile: result.entityProfile,
+      brandName: result.entityProfile.brandName,
+      websiteUrl: result.entityProfile.url,
+      productUrl: result.entityProfile.url,
+    }));
+  };
+
+  const setEntityProfile = (profile: EntityProfile) => {
+    setState((prev) => ({
+      ...prev,
+      entityProfile: profile,
+      brandName: profile.brandName,
+      websiteUrl: profile.url,
+      productUrl: profile.url,
+    }));
+  };
+
   const clearBrandData = () => {
     setState(defaultState);
     try {
@@ -74,8 +108,15 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       value={{
         ...state,
         setBrandData,
+        setGeoRunResult,
+        setEntityProfile,
         clearBrandData,
-        isAnalyzed: !!state.analysisResult,
+        isAnalyzed: !!state.analysisResult || !!state.geoRunResult,
+        isGeoAnalyzed: !!state.geoRunResult,
+        isAnalyzing,
+        setIsAnalyzing,
+        stageMessage,
+        setStageMessage,
       }}
     >
       {children}

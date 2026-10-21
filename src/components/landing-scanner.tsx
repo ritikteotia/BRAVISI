@@ -2,111 +2,141 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, AlertCircle, Globe, Tag, CheckCircle2, ArrowRight, Sparkles, RefreshCw, BarChart2, CheckCircle } from "lucide-react";
+import { Search, Globe, Tag, CheckCircle2, ArrowRight, Sparkles, RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
+import { analyzeBrandVisibility } from "@/actions/analyze-brand";
+import { executeGeoAuditAction } from "@/actions/run-geo-audit";
+import { useBrand } from "@/context/BrandContext";
+import type { AnalysisResult } from "@/lib/schemas";
+
+interface ScannedMetrics {
+  score: number;
+  sentiment: "Positive" | "Neutral" | "Negative";
+  models: Array<{ name: string; value: number; color: string }>;
+  gaps: Array<{ title: string; desc: string; severity: "Critical" | "Warning" }>;
+  auditScore?: number;
+}
 
 export default function LandingScanner() {
+  const { setBrandData, setGeoRunResult, setEntityProfile } = useBrand();
+
   const [domain, setDomain] = useState("");
   const [brandName, setBrandName] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [scanStep, setScanStep] = useState(0);
   const [progress, setProgress] = useState(0);
   const [showResults, setShowResults] = useState(false);
+  const [metrics, setMetrics] = useState<ScannedMetrics | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Deterministic results generator based on domain string hash
-  const getScannedMetrics = (url: string) => {
-    let hash = 0;
-    for (let i = 0; i < url.length; i++) {
-      hash = url.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    hash = Math.abs(hash);
-
-    // Visibility Score between 42 and 89
-    const score = 42 + (hash % 48);
-    // Sentiment
-    const sentiments = ["Positive", "Neutral", "Negative"];
-    const sentiment = score > 75 ? "Positive" : score > 55 ? "Neutral" : "Negative";
-    
-    // Model mention rates (ensure they sum to reasonable amounts)
-    const chatgpt = 20 + (hash % 25);
-    const gemini = 15 + ((hash >> 2) % 20);
-    const claude = 10 + ((hash >> 4) % 20);
-    const copilot = 15 + ((hash >> 6) % 20);
-
-    return {
-      score,
-      sentiment,
-      models: [
-        { name: "ChatGPT", value: chatgpt, color: "rgba(59, 130, 246, 0.85)" },
-        { name: "Gemini", value: gemini, color: "rgba(16, 185, 129, 0.85)" },
-        { name: "Claude", value: claude, color: "rgba(239, 68, 68, 0.85)" },
-        { name: "Copilot", value: copilot, color: "rgba(245, 158, 11, 0.85)" },
-      ],
-      gaps: [
-        {
-          title: "Structured Schema Gap",
-          desc: "Domain lacks JSON-LD Product schema, resulting in indexing omission.",
-          severity: "Critical",
-        },
-        {
-          title: "Robots.txt AI Crawl Blocker",
-          desc: "Active user-agent rules restrict GPTBot or ClaudeBot from parsing FAQ sub-directories.",
-          severity: "Warning",
-        },
-        {
-          title: "Entity Co-occurrence Deficit",
-          desc: `LLM vector maps fail to associate '${brandName || "your brand"}' with target industry keywords.`,
-          severity: "Warning",
-        }
-      ]
-    };
-  };
-
-  const startScan = () => {
-    if (!domain.trim() || !brandName.trim()) return;
+  const startScan = async () => {
+    if (!domain.trim() || !brandName.trim() || isScanning) return;
     setIsScanning(true);
     setShowResults(false);
+    setError(null);
     setScanStep(0);
     setProgress(0);
 
-    const steps = 4;
+    const startTime = Date.now();
     const interval = setInterval(() => {
-      setProgress((prev) => {
-        const next = prev + 2;
-        if (next >= 100) {
-          clearInterval(interval);
-          setScanStep(steps);
-          setTimeout(() => {
-            setIsScanning(false);
-            setShowResults(true);
-          }, 600);
-          return 100;
-        }
+      const elapsed = Date.now() - startTime;
+      const next = Math.min(95, Math.floor((1 - Math.exp(-elapsed / 3500)) * 95));
+      setProgress(next);
+      if (next < 25) setScanStep(0);
+      else if (next < 55) setScanStep(1);
+      else if (next < 80) setScanStep(2);
+      else setScanStep(3);
+    }, 100);
 
-        // Increment scan step sequentially
-        const stepThreshold = 100 / steps;
-        setScanStep(Math.min(Math.floor(next / stepThreshold), steps - 1));
-        return next;
+    try {
+      const result: AnalysisResult = await analyzeBrandVisibility(
+        domain.trim(),
+        domain.trim(),
+        brandName.trim(),
+        []
+      );
+
+      clearInterval(interval);
+      setProgress(100);
+      setScanStep(4);
+
+      setBrandData({
+        brandName: brandName.trim(),
+        websiteUrl: domain.trim(),
+        productUrl: domain.trim(),
+        competitors: "",
+        isFamous: result.isFamous || false,
+        analysisResult: result,
       });
-    }, 50);
+
+      // Synchronize full GEO audit data for the 5 dashboard consoles
+      executeGeoAuditAction({
+        targetUrl: domain.trim(),
+        brandName: brandName.trim(),
+        selectedModels: ["chatgpt", "gemini", "claude", "perplexity"],
+        iterations: 1,
+        spendCapUsd: 5.0,
+      })
+        .then((geoRes) => {
+          setGeoRunResult(geoRes);
+          setEntityProfile(geoRes.entityProfile);
+        })
+        .catch((err) => {
+          console.warn("Background GEO pipeline sync:", err);
+        });
+
+      const modelColors: Record<string, string> = {
+        ChatGPT: "rgba(59, 130, 246, 0.85)",
+        Gemini: "rgba(16, 185, 129, 0.85)",
+        Claude: "rgba(239, 68, 68, 0.85)",
+        Copilot: "rgba(245, 158, 11, 0.85)",
+      };
+
+      const mappedMetrics: ScannedMetrics = {
+        score: result.overallScore,
+        sentiment: result.sentiment,
+        models: result.mentionDistribution.map((m) => ({
+          name: m.model,
+          value: Math.round(m.percentage),
+          color: modelColors[m.model] ?? "rgba(129, 140, 248, 0.85)",
+        })),
+        gaps: result.contentGaps.slice(0, 3).map((g) => ({
+          title: g.query,
+          desc: `High priority query where models miss brand context (Intent: ${g.intent}).`,
+          severity: g.intent === "High" ? "Critical" : "Warning",
+        })),
+        auditScore: result.auditData?.score,
+      };
+
+      setMetrics(mappedMetrics);
+      setTimeout(() => {
+        setIsScanning(false);
+        setShowResults(true);
+      }, 400);
+    } catch (err) {
+      clearInterval(interval);
+      setIsScanning(false);
+      console.error("Landing scan failed:", err);
+      setError(err instanceof Error ? err.message : "Failed to complete AI visibility crawl.");
+    }
   };
 
   const handleReset = () => {
     setShowResults(false);
     setDomain("");
     setBrandName("");
+    setMetrics(null);
+    setError(null);
   };
 
   const stepsList = [
-    "Crawling robots.txt and sitemap headers...",
-    "Parsing metadata, JSON-LD, and microdata tags...",
-    "Querying local model mock indexing graphs...",
-    "Evaluating sentiment vector mapping clusters...",
+    "Crawling live robots.txt and sitemap headers...",
+    "Parsing metadata, JSON-LD schemas, and speed...",
+    "Querying multi-model LLM visibility vector maps...",
+    "Synthesizing genuine citation & ranking report...",
   ];
-
-  const metrics = showResults ? getScannedMetrics(domain) : null;
 
   return (
     <div className="w-full max-w-4xl mx-auto py-2 z-10 relative">
@@ -133,9 +163,16 @@ export default function LandingScanner() {
                 Run an instant AI search audit on your domain
               </h2>
               <p className="text-xs font-semibold text-muted-foreground max-w-xl">
-                See exactly how search vectors classify your features and verify if conversational crawlers recommend your company.
+                See exactly how conversational AI crawlers and LLMs classify your features, and check your brand visibility accurately.
               </p>
             </div>
+
+            {error && (
+              <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2 text-red-400 text-xs font-medium">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
               {/* Domain Input */}
@@ -149,6 +186,7 @@ export default function LandingScanner() {
                     placeholder="e.g. acme.com"
                     value={domain}
                     onChange={(e) => setDomain(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && startScan()}
                     className="pl-10 h-11 border-border bg-background/50 text-xs font-bold text-foreground focus-visible:ring-1 focus-visible:ring-foreground rounded-lg"
                   />
                 </div>
@@ -165,6 +203,7 @@ export default function LandingScanner() {
                     placeholder="e.g. Acme SaaS"
                     value={brandName}
                     onChange={(e) => setBrandName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && startScan()}
                     className="pl-10 h-11 border-border bg-background/50 text-xs font-bold text-foreground focus-visible:ring-1 focus-visible:ring-foreground rounded-lg"
                   />
                 </div>
@@ -198,7 +237,7 @@ export default function LandingScanner() {
               <div className="flex justify-between items-baseline border-b border-border/50 pb-2">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-foreground flex items-center gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-indigo-500 animate-spin" />
-                  Running Generative Indexing Crawl
+                  Live AI Crawl & Model Benchmark
                 </span>
                 <span className="text-sm font-extrabold font-mono text-foreground">{progress}%</span>
               </div>
@@ -267,7 +306,7 @@ export default function LandingScanner() {
                   </div>
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-opportunity/5 border border-opportunity/25 rounded">
                     <span className="h-1.5 w-1.5 rounded-full bg-opportunity" />
-                    <span className="text-[10px] font-mono font-bold text-opportunity">Seeded Math</span>
+                    <span className="text-[10px] font-mono font-bold text-opportunity">Live AI Audit</span>
                   </div>
                 </div>
 
@@ -287,7 +326,7 @@ export default function LandingScanner() {
                   </div>
                 </div>
 
-                {/* Simulated Recharts Bar Chart using native HTML */}
+                {/* Bar Chart */}
                 <div className="space-y-3.5 pt-2">
                   {metrics.models.map((model, idx) => (
                     <div key={idx} className="space-y-1.5">
@@ -326,7 +365,7 @@ export default function LandingScanner() {
               </div>
             </div>
 
-            {/* Right Box: Critical Gaps & Roadmap Action items */}
+            {/* Right Box: Critical Gaps */}
             <div className="lg:col-span-5 bg-card border border-border p-6 rounded-2xl shadow-3d-premium card-3d-lift flex flex-col justify-between relative overflow-hidden">
               <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-vibrant" />
 
@@ -363,7 +402,7 @@ export default function LandingScanner() {
                 <div className="space-y-0.5">
                   <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wide">Enterprise Solution</p>
                   <p className="text-[9px] font-semibold text-muted-foreground leading-relaxed">
-                    Deploying the structured JSON-LD schemas generated by our AI Copilot increases average citation recommendations by up to 34%.
+                    Live crawl scored technical SEO at {metrics.auditScore !== undefined ? `${metrics.auditScore}/100` : "active"}. Deploying schemas directly bridges conversational knowledge gaps.
                   </p>
                 </div>
               </div>

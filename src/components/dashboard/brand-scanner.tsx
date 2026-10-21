@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { analyzeBrandVisibility } from "@/actions/analyze-brand";
+import { executeGeoAuditAction } from "@/actions/run-geo-audit";
 import { useBrand } from "@/context/BrandContext";
 
 interface BrandScannerProps {
@@ -24,6 +25,8 @@ export default function BrandScanner({
     productUrl: globalProductUrl,
     competitors: globalCompetitors,
     setBrandData,
+    setGeoRunResult,
+    setEntityProfile,
   } = useBrand();
 
   const [websiteUrl, setWebsiteUrl] = useState("");
@@ -57,23 +60,22 @@ export default function BrandScanner({
       .filter((c) => c.length > 0);
 
     const startTime = Date.now();
-    const expectedDuration = 3000;
-
     const progressInterval = setInterval(() => {
       const elapsed = Date.now() - startTime;
-      const pct = Math.min(98, (elapsed / expectedDuration) * 98);
-      setLoadingProgress(Math.round(pct));
+      // Asymptotically approach 95% over ~8 seconds
+      const pct = Math.min(95, Math.floor((1 - Math.exp(-elapsed / 3500)) * 95));
+      setLoadingProgress(pct);
 
       if (pct < 25) {
         setActiveStep(0);
-      } else if (pct < 50) {
+      } else if (pct < 55) {
         setActiveStep(1);
-      } else if (pct < 75) {
+      } else if (pct < 80) {
         setActiveStep(2);
       } else {
         setActiveStep(3);
       }
-    }, 50);
+    }, 100);
 
     try {
       const result = await analyzeBrandVisibility(
@@ -95,6 +97,23 @@ export default function BrandScanner({
           isFamous: result.isFamous || false,
           analysisResult: result,
         });
+
+        executeGeoAuditAction({
+          targetUrl: productUrl.trim() || websiteUrl.trim(),
+          brandName: brandName.trim(),
+          competitors: competitorList,
+          selectedModels: ["chatgpt", "gemini", "claude", "perplexity"],
+          iterations: 1,
+          spendCapUsd: 5.0,
+        })
+          .then((geoRes) => {
+            setGeoRunResult(geoRes);
+            setEntityProfile(geoRes.entityProfile);
+          })
+          .catch((err) => {
+            console.warn("Background GEO pipeline sync in brand-scanner:", err);
+          });
+
         setIsAnalyzing(false);
       }, 400);
     } catch (err) {
@@ -103,7 +122,7 @@ export default function BrandScanner({
       console.error(err);
       setError(err instanceof Error ? err.message : "An error occurred during analysis.");
     }
-  }, [websiteUrl, productUrl, brandName, competitors, setBrandData]);
+  }, [websiteUrl, productUrl, brandName, competitors, setBrandData, setGeoRunResult, setEntityProfile]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
@@ -114,10 +133,10 @@ export default function BrandScanner({
   };
 
   const loadingSteps = [
-    "Establishing secure crawl connections...",
-    "Retrieving search database index vectors...",
-    "Parsing conversational citation contexts...",
-    "Synthesizing brand recommendation matrix...",
+    "Crawling live website, robots.txt, and sitemaps...",
+    "Extracting JSON-LD schemas and metadata...",
+    "Benchmarking visibility across ChatGPT, Gemini, Claude & Copilot...",
+    "Synthesizing live competitor ranking and citation matrix...",
   ];
 
   const canSubmit = websiteUrl.trim() && productUrl.trim() && brandName.trim() && !isAnalyzing;

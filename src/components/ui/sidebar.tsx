@@ -43,25 +43,13 @@ interface NavGroup {
 
 const navigation: NavGroup[] = [
   {
-    label: "Overview",
+    label: "GEO Intelligence",
     items: [
-      { label: "Dashboard", href: "/dashboard", icon: BarChart3 },
-      { label: "GEO Score", href: "/dashboard/geo-score", icon: Target },
-    ],
-  },
-  {
-    label: "Intelligence",
-    items: [
-      { label: "AI Citations", href: "/dashboard/citations", icon: Search },
-      { label: "Competitor Analysis", href: "/dashboard/competitors", icon: Users },
-      { label: "Website Audit", href: "/dashboard/audit", icon: Shield },
-    ],
-  },
-  {
-    label: "Strategy",
-    items: [
-      { label: "Content Strategy", href: "/dashboard/content-strategy", icon: FileText },
-      { label: "GEO Roadmap", href: "/dashboard/roadmap", icon: Map },
+      { label: "Overview", href: "/dashboard", icon: BarChart3 },
+      { label: "Models Breakdown", href: "/dashboard/models", icon: Activity },
+      { label: "Prompt Explorer", href: "/dashboard/prompts", icon: Search },
+      { label: "Competitors", href: "/dashboard/competitors", icon: Users },
+      { label: "Actions", href: "/dashboard/actions", icon: Target },
     ],
   },
 ];
