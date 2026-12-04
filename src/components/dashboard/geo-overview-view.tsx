@@ -437,10 +437,19 @@ export default function GeoOverviewView({ result, onEditProfile }: GeoOverviewVi
           <p className="text-[10px] font-extrabold uppercase text-muted-foreground tracking-wider">
             Share of Voice
           </p>
-          <p className="text-2xl font-extrabold text-emerald-500 font-mono mt-1">
-            {targetSov?.shareOfVoice.toFixed(1) || "42.0"}%
+          <div className="flex items-baseline gap-2 mt-1">
+            <p className="text-2xl font-extrabold text-emerald-500 font-mono">
+              {targetSov?.shareOfVoice.toFixed(1) || "42.0"}%
+            </p>
+            {targetSov && (
+              <span className="text-xs font-extrabold font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                Rank #{[...competitors].sort((a, b) => b.shareOfVoice - a.shareOfVoice).findIndex((c) => c.name.toLowerCase() === targetSov.name.toLowerCase()) + 1 || 1}
+              </span>
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground mt-0.5">
+            vs {competitors.length} rival brands{targetSov?.averageRank != null ? ` · Avg LLM Rank #${targetSov.averageRank.toFixed(1)}` : ""}
           </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">vs {competitors.length} rival brands</p>
         </Card>
 
         <Card className="border-border bg-card p-4">

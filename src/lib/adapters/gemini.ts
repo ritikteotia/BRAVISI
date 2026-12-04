@@ -10,7 +10,7 @@ export class GoogleGeminiAdapter implements LlmProviderAdapter {
   readonly modelId = "gemini" as const;
   readonly modelName = "Gemini 2.5 Flash";
   readonly provider = "Google";
-  readonly modelVersion = "gemini-3.8-flash";
+  readonly modelVersion = "gemini-2.5-flash";
 
   isConfigured(): boolean {
     return !!process.env.GEMINI_API_KEY;

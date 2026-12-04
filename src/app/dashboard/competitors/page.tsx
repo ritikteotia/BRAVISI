@@ -125,7 +125,7 @@ export default function CompetitorsPage() {
 
           {/* Cards for each brand */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
-            {rivals.map((sov) => {
+            {rivals.map((sov, idx) => {
               const isTarget = sov.name.toLowerCase() === targetBrand.toLowerCase();
 
               return (
@@ -139,6 +139,7 @@ export default function CompetitorsPage() {
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono text-muted-foreground">#{idx + 1}</span>
                       {sov.name}
                       {isTarget && (
                         <Badge className="bg-emerald-500 text-black text-[9px] px-1 py-0 font-extrabold">
